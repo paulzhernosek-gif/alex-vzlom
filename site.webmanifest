@@ -1,0 +1,26 @@
+{
+  "name": "ЛОКСЕРВИС — выездная служба замков в Минске",
+  "short_name": "ЛОКСЕРВИС",
+  "description": "Аварийное вскрытие дверей, автомобилей и сейфов, замена и ремонт замков в Минске и Минской области. Выезд мастера за 30 минут.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111714",
+  "theme_color": "#111714",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
