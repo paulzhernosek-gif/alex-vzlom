@@ -11,14 +11,14 @@ window.SITE_CONFIG = {
 
   contacts: {
     person: 'Александр',
-    phoneDisplay: '+375 (29) 906-07-07',
-    phoneHref: 'tel:+375299060707',
-    phoneDigits: '375299060707',
+    phoneDisplay: '+375 (25) 906-07-07',
+    phoneHref: 'tel:+375259060707',
+    phoneDigits: '375259060707',
 
-    /* Быстрая связь: все ссылки привязаны к номеру +375 (29) 906-07-07 */
-    telegram: 'https://t.me/+375299060707',
-    viber: 'viber://chat?number=%2B375299060707',
-    whatsapp: 'https://wa.me/375299060707'
+    /* Быстрая связь: все ссылки привязаны к номеру +375 (25) 906-07-07 */
+    telegram: 'https://t.me/+375259060707',
+    viber: 'viber://chat?number=%2B375259060707',
+    whatsapp: 'https://wa.me/375259060707'
   },
 
   /* ------------------------------------------------------------------------
