@@ -762,10 +762,29 @@ address { font-style: normal; }
 }
 .menu-drawer[open] { display: flex; justify-content: flex-end; }
 .menu-drawer::backdrop {
-  background: rgba(5, 8, 6, 0.74);
+  /* Полностью непрозрачный фон: во время открытия браузер не тратит ресурсы
+     на отрисовку и смешивание страницы под меню (критично для iPhone у hero). */
+  background: #060a08;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   animation: none;
+}
+/* Пока меню открывается/открыто/закрывается, фоновая страница не рисуется.
+   Это убирает конкуренцию за GPU с тяжёлым hero (свечения, маска, бейдж)
+   и гарантирует плавный выезд панели даже в самом начале страницы. */
+html.has-menu-open #main,
+html.has-menu-open .site-header,
+html.has-menu-open .site-footer,
+html.has-menu-open .mobile-bar,
+html.has-menu-open .to-top,
+html.has-menu-open .skip-link {
+  visibility: hidden;
+}
+/* Останавливаем фоновые анимации, пока открыто меню (бейдж, пульсация, hero) */
+html.has-menu-open .hero__badge-ring,
+html.has-menu-open .pulse-dot,
+html.has-menu-open .hero-anim {
+  animation-play-state: paused !important;
 }
 .menu-drawer__inner {
   display: grid;

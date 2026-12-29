@@ -593,6 +593,14 @@
     if (menuDialog.open && menuDialog.classList.contains('is-open')) return;
 
     if (!menuDialog.open) {
+      /* Фиксируем высоту по реально видимой области в момент открытия:
+         если Safari из-за блокировки скролла начнёт прятать/показывать адресную
+         строку, панель не будет «прыгать» посреди анимации. */
+      const viewportHeight = Math.round(
+        window.visualViewport ? window.visualViewport.height : window.innerHeight
+      );
+      if (viewportHeight > 0) menuDialog.style.height = `${viewportHeight}px`;
+
       if (typeof menuDialog.showModal === 'function') {
         try {
           menuDialog.showModal();
@@ -603,6 +611,8 @@
         menuDialog.setAttribute('open', '');
       }
     }
+
+    document.documentElement.classList.add('has-menu-open');
 
     /* Сброс в исходное положение → блокируем фон → один reflow → запуск CSS-transition.
        Никаких keyframes и backdrop-filter: только compositor-friendly transform. */
@@ -666,6 +676,8 @@
       if (typeof menuDialog.close === 'function') menuDialog.close();
       else menuDialog.removeAttribute('open');
     }
+    menuDialog.style.height = '';
+    document.documentElement.classList.remove('has-menu-open');
     menuOpenButtons.forEach((button) => button.setAttribute('aria-expanded', 'false'));
     syncDialogState();
 
@@ -695,6 +707,8 @@
           /* Закрытие вне нашего сценария (вызов close() извне и т. п.) */
           if (!menuIsClosing) {
             menuDialog.classList.remove('is-open', 'is-closing', 'is-animating');
+            menuDialog.style.height = '';
+            document.documentElement.classList.remove('has-menu-open');
             menuOpenButtons.forEach((button) => button.setAttribute('aria-expanded', 'false'));
           }
           syncDialogState();
@@ -734,6 +748,17 @@
       };
       if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', handleDesktop);
       else if (desktopQuery.addListener) desktopQuery.addListener(handleDesktop);
+
+      /* При повороте экрана обновляем зафиксированную высоту открытого меню */
+      window.addEventListener('orientationchange', () => {
+        window.setTimeout(() => {
+          if (!menuDialog.open || menuIsClosing) return;
+          const nextHeight = Math.round(
+            window.visualViewport ? window.visualViewport.height : window.innerHeight
+          );
+          if (nextHeight > 0) menuDialog.style.height = `${nextHeight}px`;
+        }, 180);
+      }, { passive: true });
     }
 
     /* Шторка мессенджеров */
