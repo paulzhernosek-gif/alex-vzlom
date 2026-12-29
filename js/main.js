@@ -494,10 +494,15 @@
      04. ДИАЛОГИ, МЕНЮ, ПЛАВНЫЙ СКРОЛЛ
      ======================================================================== */
   const leadDialog = $('#lead-dialog');
-  const menuDialog = $('#mobile-menu');
+  const menuDialog = $('#mobile-menu'); // fixed-оверлей меню (не <dialog>)
+  const menuInner = menuDialog ? $('.menu-drawer__inner', menuDialog) : null;
+  const menuBackdrop = menuDialog ? $('.menu-drawer__backdrop', menuDialog) : null;
   const messengerSheet = $('#messenger-sheet');
   const lightbox = $('#lightbox');
   const menuOpenButtons = $$('[data-open-menu]');
+  const pageInertTargets = ['#main', '.site-header', '.site-footer', '.mobile-bar', '.to-top', '.skip-link']
+    .map((selector) => $(selector))
+    .filter(Boolean);
 
   let modalLeadController = null;
   let lastLeadTrigger = null;
@@ -528,19 +533,10 @@
     html.style.scrollBehavior = previousBehavior;
   }
 
-  /* --- Состояние мобильного меню --- */
-  let menuIsClosing = false;
-  let menuCloseTimer = 0;
-  let menuCloseCallback = null;
-  let menuEndHandler = null;
-  let menuOpenFinishTimer = 0;
-
-  function isMenuActive() {
-    return Boolean(menuDialog && (menuDialog.open || menuDialog.classList.contains('is-closing')));
-  }
-
   function syncDialogState() {
-    const active = Boolean(document.querySelector('dialog[open]')) || isMenuActive();
+    /* Нативные <dialog> (форма, лайтбокс, шторка) блокируют фон через body;
+       мобильное меню работает как отдельный оверлей и фон не фиксирует. */
+    const active = Boolean(document.querySelector('dialog[open]'));
     document.documentElement.classList.toggle('has-dialog', active);
     if (active) lockPageScroll();
     else unlockPageScroll();
@@ -560,8 +556,24 @@
     syncDialogState();
   }
 
-  function getMenuInner() {
-    return menuDialog ? $('.menu-drawer__inner', menuDialog) : null;
+  /* ========================================================================
+     МОБИЛЬНОЕ МЕНЮ — собственный fixed-оверлей (не <dialog>)
+     ------------------------------------------------------------------------
+     Панель постоянно находится в DOM и заранее вынесена в композитный слой.
+     Открытие/закрытие — только переключение классов и transform:
+     без showModal(), ::backdrop, фиксации body и перерисовки страницы.
+     ======================================================================== */
+  let menuIsClosing = false;
+  let menuCloseTimer = 0;
+  let menuCloseCallback = null;
+  let menuEndHandler = null;
+  let menuLastFocused = null;
+
+  function isMenuActive() {
+    return Boolean(
+      menuDialog &&
+      (menuDialog.classList.contains('is-open') || menuDialog.classList.contains('is-closing'))
+    );
   }
 
   function clearMenuTimers() {
@@ -569,70 +581,72 @@
       window.clearTimeout(menuCloseTimer);
       menuCloseTimer = 0;
     }
-    if (menuOpenFinishTimer) {
-      window.clearTimeout(menuOpenFinishTimer);
-      menuOpenFinishTimer = 0;
-    }
-    const inner = getMenuInner();
-    if (inner && menuEndHandler) {
-      inner.removeEventListener('transitionend', menuEndHandler);
+    if (menuInner && menuEndHandler) {
+      menuInner.removeEventListener('transitionend', menuEndHandler);
       menuEndHandler = null;
     }
   }
 
-  function openMenu() {
-    if (!menuDialog) return;
+  /* Высота панели фиксируется по реально видимой области в момент открытия:
+     если Safari из-за смены тулбара изменит вьюпорт, панель не будет прыгать. */
+  function setMenuPanelHeight() {
+    if (!menuInner) return;
+    const height = Math.round(
+      window.visualViewport ? window.visualViewport.height : window.innerHeight
+    );
+    if (height > 0 && menuInner.style.height !== `${height}px`) {
+      menuInner.style.height = `${height}px`;
+    }
+  }
 
-    /* Если меню ещё закрывается — отменяем закрытие и возвращаем панель обратно */
+  function setBackgroundInert(isInert) {
+    pageInertTargets.forEach((el) => {
+      if (isInert) el.setAttribute('inert', '');
+      else el.removeAttribute('inert');
+    });
+  }
+
+  function openMenu() {
+    if (!menuDialog || !menuInner) return;
+
+    /* Повторное открытие во время закрытия: возвращаем панель обратно без рывка */
     if (menuIsClosing) {
       clearMenuTimers();
       menuIsClosing = false;
       menuCloseCallback = null;
-      menuDialog.classList.remove('is-closing', 'is-open');
+      menuDialog.classList.remove('is-closing');
+      menuDialog.classList.add('is-open');
+      return;
     }
-    if (menuDialog.open && menuDialog.classList.contains('is-open')) return;
+    if (menuDialog.classList.contains('is-open')) return;
 
-    if (!menuDialog.open) {
-      /* Фиксируем высоту по реально видимой области в момент открытия:
-         если Safari из-за блокировки скролла начнёт прятать/показывать адресную
-         строку, панель не будет «прыгать» посреди анимации. */
-      const viewportHeight = Math.round(
-        window.visualViewport ? window.visualViewport.height : window.innerHeight
-      );
-      if (viewportHeight > 0) menuDialog.style.height = `${viewportHeight}px`;
+    menuLastFocused =
+      document.activeElement && document.activeElement !== document.body
+        ? document.activeElement
+        : menuOpenButtons[0] || null;
 
-      if (typeof menuDialog.showModal === 'function') {
-        try {
-          menuDialog.showModal();
-        } catch (_) {
-          menuDialog.setAttribute('open', '');
-        }
-      } else {
-        menuDialog.setAttribute('open', '');
-      }
-    }
+    setMenuPanelHeight();
 
-    document.documentElement.classList.add('has-menu-open');
+    /* Снимаем inert с меню и переводим фон в inert: фокус и клики остаются внутри оверлея */
+    menuDialog.removeAttribute('inert');
+    menuDialog.setAttribute('aria-hidden', 'false');
+    setBackgroundInert(true);
 
-    /* Сброс в исходное положение → блокируем фон → один reflow → запуск CSS-transition.
-       Никаких keyframes и backdrop-filter: только compositor-friendly transform. */
-    menuDialog.classList.add('is-animating');
-    menuDialog.classList.remove('is-open');
-    menuOpenButtons.forEach((button) => button.setAttribute('aria-expanded', 'true'));
-    syncDialogState();
-    void menuDialog.offsetWidth;
+    /* Только переключение класса: слой панели уже прогрет, transform идёт на композиторе */
     menuDialog.classList.add('is-open');
+    document.documentElement.classList.add('has-menu-open');
+    menuOpenButtons.forEach((button) => button.setAttribute('aria-expanded', 'true'));
 
-    menuOpenFinishTimer = window.setTimeout(() => {
-      menuOpenFinishTimer = 0;
-      if (!menuIsClosing && menuDialog.classList.contains('is-open')) {
-        menuDialog.classList.remove('is-animating');
-      }
-    }, 340);
+    const closeButton = $('[data-close-menu]', menuDialog);
+    if (closeButton) closeButton.focus({ preventScroll: true });
   }
 
   function closeMenu(options = {}) {
-    if (!menuDialog || !menuDialog.open) {
+    if (!menuDialog || !menuInner) {
+      if (typeof options.afterClose === 'function') options.afterClose();
+      return;
+    }
+    if (!menuDialog.classList.contains('is-open') && !menuIsClosing) {
       if (typeof options.afterClose === 'function') options.afterClose();
       return;
     }
@@ -645,121 +659,164 @@
     menuIsClosing = true;
     menuCloseCallback = typeof options.afterClose === 'function' ? options.afterClose : null;
     const restoreFocus = options.restoreFocus !== false;
-    const inner = getMenuInner();
 
-    if (prefersReducedMotion() || !inner) {
+    if (prefersReducedMotion()) {
       finishMenuClose(restoreFocus);
       return;
     }
 
     const finish = () => finishMenuClose(restoreFocus);
-    menuDialog.classList.add('is-animating', 'is-closing');
+    menuDialog.classList.add('is-closing');
     menuDialog.classList.remove('is-open');
 
     menuEndHandler = (event) => {
-      if (event.target !== inner) return;
+      if (event.target !== menuInner) return;
       if (event.propertyName !== 'transform' && event.propertyName !== '-webkit-transform') return;
       finish();
     };
-    inner.addEventListener('transitionend', menuEndHandler);
+    menuInner.addEventListener('transitionend', menuEndHandler);
     /* Страховка на случай, если transitionend не сработает (например, в фоне) */
-    menuCloseTimer = window.setTimeout(finish, 300);
+    menuCloseTimer = window.setTimeout(finish, 320);
   }
 
   function finishMenuClose(restoreFocus) {
     if (!menuIsClosing || !menuDialog) return;
     clearMenuTimers();
     menuIsClosing = false;
-    menuDialog.classList.remove('is-open', 'is-closing', 'is-animating');
-
-    if (menuDialog.open) {
-      if (typeof menuDialog.close === 'function') menuDialog.close();
-      else menuDialog.removeAttribute('open');
-    }
-    menuDialog.style.height = '';
+    menuDialog.classList.remove('is-open', 'is-closing');
+    menuDialog.setAttribute('aria-hidden', 'true');
+    menuDialog.setAttribute('inert', '');
+    setBackgroundInert(false);
     document.documentElement.classList.remove('has-menu-open');
     menuOpenButtons.forEach((button) => button.setAttribute('aria-expanded', 'false'));
-    syncDialogState();
 
     const callback = menuCloseCallback;
     menuCloseCallback = null;
 
     if (callback) {
       callback();
+      menuLastFocused = null;
       return;
     }
 
     if (restoreFocus) {
-      const burger = $('[data-open-menu]');
-      if (burger && burger.getClientRects().length > 0) burger.focus({ preventScroll: true });
+      const target =
+        menuLastFocused && menuLastFocused.getClientRects().length
+          ? menuLastFocused
+          : menuOpenButtons[0];
+      if (target) target.focus({ preventScroll: true });
     }
+    menuLastFocused = null;
   }
+
+  function initMenu() {
+    if (!menuDialog || !menuInner) return;
+
+    menuOpenButtons.forEach((button) => button.addEventListener('click', openMenu));
+
+    /* Крестик и клик по свободному фону (планшет / узкое окно десктопа) */
+    menuDialog.addEventListener('click', (event) => {
+      if (event.target.closest('[data-close-menu]')) {
+        closeMenu();
+        return;
+      }
+      if (event.target === menuDialog || event.target === menuBackdrop) closeMenu();
+    });
+
+    /* Клавиатура: Esc, focus trap по Tab, защита от прокрутки фона клавишами */
+    menuDialog.addEventListener('keydown', (event) => {
+      if (!menuDialog.classList.contains('is-open')) return;
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu();
+        return;
+      }
+      if (['PageDown', 'PageUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusables = $$('a[href], button:not([disabled])', menuInner).filter(
+        (el) => el.getClientRects().length > 0 && !el.closest('[hidden]')
+      );
+      if (!focusables.length) return;
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey) {
+        if (active === first || !menuInner.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !menuInner.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
+    /* На десктопной ширине меню закрывается автоматически */
+    const desktopQuery = window.matchMedia('(min-width: 1120px)');
+    const handleDesktop = (event) => {
+      if (event.matches && menuDialog.classList.contains('is-open') && !menuIsClosing) {
+        closeMenu({ restoreFocus: false });
+      }
+    };
+    if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', handleDesktop);
+    else if (desktopQuery.addListener) desktopQuery.addListener(handleDesktop);
+
+    /* Поворот экрана: пересчитываем зафиксированную высоту открытой панели */
+    window.addEventListener('orientationchange', () => {
+      window.setTimeout(() => {
+        if (menuDialog.classList.contains('is-open')) setMenuPanelHeight();
+      }, 180);
+    }, { passive: true });
+  }
+
+  /* Защита от прокрутки страницы под открытым меню без фиксации body:
+     тач и колесо мыши блокируются вне прокручиваемого списка ссылок. */
+  document.addEventListener('touchmove', (event) => {
+    if (!isMenuActive()) return;
+    const target = event.target;
+    const nav = target && typeof target.closest === 'function' ? target.closest('.menu-drawer__nav') : null;
+    if (nav && nav.scrollHeight > nav.clientHeight + 1) return;
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('wheel', (event) => {
+    if (!isMenuActive()) return;
+    const target = event.target;
+    const nav = target && typeof target.closest === 'function' ? target.closest('.menu-drawer__nav') : null;
+    if (nav && nav.scrollHeight > nav.clientHeight + 1) {
+      const atTop = nav.scrollTop <= 0;
+      const atBottom = nav.scrollTop + nav.clientHeight >= nav.scrollHeight - 1;
+      if (!((event.deltaY < 0 && atTop) || (event.deltaY > 0 && atBottom))) return;
+    }
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
 
   function initDialogs() {
     $$('dialog').forEach((dialog) => {
-      if (dialog === menuDialog) {
-        dialog.addEventListener('cancel', (event) => {
-          /* Esc: не даём браузеру закрыть меню мгновенно — сначала анимация */
-          event.preventDefault();
-          closeMenu();
-        });
-        dialog.addEventListener('close', () => {
-          /* Закрытие вне нашего сценария (вызов close() извне и т. п.) */
-          if (!menuIsClosing) {
-            menuDialog.classList.remove('is-open', 'is-closing', 'is-animating');
-            menuDialog.style.height = '';
-            document.documentElement.classList.remove('has-menu-open');
-            menuOpenButtons.forEach((button) => button.setAttribute('aria-expanded', 'false'));
-          }
-          syncDialogState();
-        });
-      } else {
-        dialog.addEventListener('close', syncDialogState);
-        dialog.addEventListener('cancel', () => {
-          /* нативное закрытие по Esc: синхронизация после события close */
-          window.setTimeout(syncDialogState, 0);
-        });
-      }
-
+      dialog.addEventListener('close', syncDialogState);
+      dialog.addEventListener('cancel', () => {
+        /* нативное закрытие по Esc: синхронизация после события close */
+        window.setTimeout(syncDialogState, 0);
+      });
       dialog.addEventListener('click', (event) => {
         /* Клик по затемнённому фону (сам элемент dialog, не панель) закрывает окно */
         if (event.target !== dialog) return;
-        if (dialog === menuDialog) closeMenu();
-        else closeDialog(dialog);
+        closeDialog(dialog);
       });
     });
 
     document.addEventListener('click', (event) => {
-      const closeButton = event.target.closest('[data-close-dialog], [data-close-menu]');
+      const closeButton = event.target.closest('[data-close-dialog]');
       if (!closeButton) return;
-      const dialog = closeButton.closest('dialog');
-      if (dialog === menuDialog) closeMenu();
-      else closeDialog(dialog);
+      closeDialog(closeButton.closest('dialog'));
     });
-
-    /* Меню */
-    menuOpenButtons.forEach((button) => {
-      button.addEventListener('click', openMenu);
-    });
-    if (menuDialog) {
-      const desktopQuery = window.matchMedia('(min-width: 1120px)');
-      const handleDesktop = (event) => {
-        if (event.matches && menuDialog.open && !menuIsClosing) closeMenu({ restoreFocus: false });
-      };
-      if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', handleDesktop);
-      else if (desktopQuery.addListener) desktopQuery.addListener(handleDesktop);
-
-      /* При повороте экрана обновляем зафиксированную высоту открытого меню */
-      window.addEventListener('orientationchange', () => {
-        window.setTimeout(() => {
-          if (!menuDialog.open || menuIsClosing) return;
-          const nextHeight = Math.round(
-            window.visualViewport ? window.visualViewport.height : window.innerHeight
-          );
-          if (nextHeight > 0) menuDialog.style.height = `${nextHeight}px`;
-        }, 180);
-      }, { passive: true });
-    }
 
     /* Шторка мессенджеров */
     $$('[data-open-messengers]').forEach((button) => {
@@ -901,7 +958,8 @@
       leadDialog.addEventListener('close', () => {
         if (!lastLeadTrigger) return;
         const triggerDialog = lastLeadTrigger.closest('dialog');
-        if (triggerDialog && !triggerDialog.open) {
+        const triggerInMenu = Boolean(lastLeadTrigger.closest('#mobile-menu'));
+        if (triggerInMenu || (triggerDialog && !triggerDialog.open)) {
           const burger = $('[data-open-menu]');
           if (burger && burger.getClientRects().length > 0) burger.focus({ preventScroll: true });
         }
@@ -1230,6 +1288,7 @@
     /* Обычные формы (в секции контактов) */
     $$('[data-lead-form]').forEach((form) => setupLeadForm(form));
 
+    initMenu();
     initDialogs();
     initAnchors();
     initLeadDialog();
