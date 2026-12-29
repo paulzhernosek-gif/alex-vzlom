@@ -236,7 +236,7 @@
           Вызвать мастера
           <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
         </button>
-        <button class="icon-btn header-burger" type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="mobile-menu" data-open-menu>
+        <button class="icon-btn header-burger" type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="mobile-menu" aria-expanded="false" data-open-menu>
           <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg>
         </button>
       </div>
@@ -247,6 +247,7 @@
        МОБИЛЬНОЕ МЕНЮ (нативное dialog, доступное с клавиатуры)
        ============================================================ -->
   <dialog class="menu-drawer" id="mobile-menu" aria-labelledby="mobile-menu-title">
+    <h2 class="sr-only" id="mobile-menu-title">Меню сайта</h2>
     <div class="menu-drawer__inner">
       <div class="menu-drawer__top">
         <a class="brand" href="#top" data-menu-link>

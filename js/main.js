@@ -497,13 +497,53 @@
   const menuDialog = $('#mobile-menu');
   const messengerSheet = $('#messenger-sheet');
   const lightbox = $('#lightbox');
+  const menuOpenButtons = $$('[data-open-menu]');
 
   let modalLeadController = null;
   let lastLeadTrigger = null;
 
+  /* --- Блокировка фонового скролла при открытых диалогах ---
+     Фиксируем body на текущей позиции: это надёжно работает в iOS Safari,
+     где overflow: hidden у html не останавливает прокрутку страницы. */
+  const scrollLock = { locked: false, y: 0 };
+
+  function lockPageScroll() {
+    if (scrollLock.locked || !document.body) return;
+    scrollLock.y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    scrollLock.locked = true;
+    document.documentElement.style.setProperty('--scroll-lock-y', `${scrollLock.y}px`);
+    document.body.classList.add('is-scroll-locked');
+  }
+
+  function unlockPageScroll() {
+    if (!scrollLock.locked) return;
+    const y = scrollLock.y;
+    scrollLock.locked = false;
+    document.body.classList.remove('is-scroll-locked');
+    document.documentElement.style.removeProperty('--scroll-lock-y');
+    const html = document.documentElement;
+    const previousBehavior = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    window.scrollTo(0, y);
+    html.style.scrollBehavior = previousBehavior;
+  }
+
+  /* --- Состояние мобильного меню --- */
+  let menuIsClosing = false;
+  let menuCloseTimer = 0;
+  let menuCloseCallback = null;
+  let menuEndHandler = null;
+  let menuOpenFinishTimer = 0;
+
+  function isMenuActive() {
+    return Boolean(menuDialog && (menuDialog.open || menuDialog.classList.contains('is-closing')));
+  }
+
   function syncDialogState() {
-    const anyOpen = Boolean(document.querySelector('dialog[open]'));
-    document.documentElement.classList.toggle('has-dialog', anyOpen);
+    const active = Boolean(document.querySelector('dialog[open]')) || isMenuActive();
+    document.documentElement.classList.toggle('has-dialog', active);
+    if (active) lockPageScroll();
+    else unlockPageScroll();
   }
 
   function openDialog(dialog) {
@@ -520,35 +560,177 @@
     syncDialogState();
   }
 
+  function getMenuInner() {
+    return menuDialog ? $('.menu-drawer__inner', menuDialog) : null;
+  }
+
+  function clearMenuTimers() {
+    if (menuCloseTimer) {
+      window.clearTimeout(menuCloseTimer);
+      menuCloseTimer = 0;
+    }
+    if (menuOpenFinishTimer) {
+      window.clearTimeout(menuOpenFinishTimer);
+      menuOpenFinishTimer = 0;
+    }
+    const inner = getMenuInner();
+    if (inner && menuEndHandler) {
+      inner.removeEventListener('transitionend', menuEndHandler);
+      menuEndHandler = null;
+    }
+  }
+
+  function openMenu() {
+    if (!menuDialog) return;
+
+    /* Если меню ещё закрывается — отменяем закрытие и возвращаем панель обратно */
+    if (menuIsClosing) {
+      clearMenuTimers();
+      menuIsClosing = false;
+      menuCloseCallback = null;
+      menuDialog.classList.remove('is-closing', 'is-open');
+    }
+    if (menuDialog.open && menuDialog.classList.contains('is-open')) return;
+
+    if (!menuDialog.open) {
+      if (typeof menuDialog.showModal === 'function') {
+        try {
+          menuDialog.showModal();
+        } catch (_) {
+          menuDialog.setAttribute('open', '');
+        }
+      } else {
+        menuDialog.setAttribute('open', '');
+      }
+    }
+
+    /* Сброс в исходное положение → блокируем фон → один reflow → запуск CSS-transition.
+       Никаких keyframes и backdrop-filter: только compositor-friendly transform. */
+    menuDialog.classList.add('is-animating');
+    menuDialog.classList.remove('is-open');
+    menuOpenButtons.forEach((button) => button.setAttribute('aria-expanded', 'true'));
+    syncDialogState();
+    void menuDialog.offsetWidth;
+    menuDialog.classList.add('is-open');
+
+    menuOpenFinishTimer = window.setTimeout(() => {
+      menuOpenFinishTimer = 0;
+      if (!menuIsClosing && menuDialog.classList.contains('is-open')) {
+        menuDialog.classList.remove('is-animating');
+      }
+    }, 340);
+  }
+
+  function closeMenu(options = {}) {
+    if (!menuDialog || !menuDialog.open) {
+      if (typeof options.afterClose === 'function') options.afterClose();
+      return;
+    }
+    if (menuIsClosing) {
+      if (typeof options.afterClose === 'function') menuCloseCallback = options.afterClose;
+      return;
+    }
+
+    clearMenuTimers();
+    menuIsClosing = true;
+    menuCloseCallback = typeof options.afterClose === 'function' ? options.afterClose : null;
+    const restoreFocus = options.restoreFocus !== false;
+    const inner = getMenuInner();
+
+    if (prefersReducedMotion() || !inner) {
+      finishMenuClose(restoreFocus);
+      return;
+    }
+
+    const finish = () => finishMenuClose(restoreFocus);
+    menuDialog.classList.add('is-animating', 'is-closing');
+    menuDialog.classList.remove('is-open');
+
+    menuEndHandler = (event) => {
+      if (event.target !== inner) return;
+      if (event.propertyName !== 'transform' && event.propertyName !== '-webkit-transform') return;
+      finish();
+    };
+    inner.addEventListener('transitionend', menuEndHandler);
+    /* Страховка на случай, если transitionend не сработает (например, в фоне) */
+    menuCloseTimer = window.setTimeout(finish, 300);
+  }
+
+  function finishMenuClose(restoreFocus) {
+    if (!menuIsClosing || !menuDialog) return;
+    clearMenuTimers();
+    menuIsClosing = false;
+    menuDialog.classList.remove('is-open', 'is-closing', 'is-animating');
+
+    if (menuDialog.open) {
+      if (typeof menuDialog.close === 'function') menuDialog.close();
+      else menuDialog.removeAttribute('open');
+    }
+    menuOpenButtons.forEach((button) => button.setAttribute('aria-expanded', 'false'));
+    syncDialogState();
+
+    const callback = menuCloseCallback;
+    menuCloseCallback = null;
+
+    if (callback) {
+      callback();
+      return;
+    }
+
+    if (restoreFocus) {
+      const burger = $('[data-open-menu]');
+      if (burger && burger.getClientRects().length > 0) burger.focus({ preventScroll: true });
+    }
+  }
+
   function initDialogs() {
     $$('dialog').forEach((dialog) => {
-      dialog.addEventListener('close', syncDialogState);
-      dialog.addEventListener('cancel', () => {
-        /* нативное закрытие по Esc: синхронизация после события close */
-        window.setTimeout(syncDialogState, 0);
-      });
+      if (dialog === menuDialog) {
+        dialog.addEventListener('cancel', (event) => {
+          /* Esc: не даём браузеру закрыть меню мгновенно — сначала анимация */
+          event.preventDefault();
+          closeMenu();
+        });
+        dialog.addEventListener('close', () => {
+          /* Закрытие вне нашего сценария (вызов close() извне и т. п.) */
+          if (!menuIsClosing) {
+            menuDialog.classList.remove('is-open', 'is-closing', 'is-animating');
+            menuOpenButtons.forEach((button) => button.setAttribute('aria-expanded', 'false'));
+          }
+          syncDialogState();
+        });
+      } else {
+        dialog.addEventListener('close', syncDialogState);
+        dialog.addEventListener('cancel', () => {
+          /* нативное закрытие по Esc: синхронизация после события close */
+          window.setTimeout(syncDialogState, 0);
+        });
+      }
+
       dialog.addEventListener('click', (event) => {
         /* Клик по затемнённому фону (сам элемент dialog, не панель) закрывает окно */
-        if (event.target === dialog) closeDialog(dialog);
+        if (event.target !== dialog) return;
+        if (dialog === menuDialog) closeMenu();
+        else closeDialog(dialog);
       });
     });
 
     document.addEventListener('click', (event) => {
       const closeButton = event.target.closest('[data-close-dialog], [data-close-menu]');
-      if (closeButton) {
-        const dialog = closeButton.closest('dialog');
-        closeDialog(dialog);
-      }
+      if (!closeButton) return;
+      const dialog = closeButton.closest('dialog');
+      if (dialog === menuDialog) closeMenu();
+      else closeDialog(dialog);
     });
 
     /* Меню */
-    $$('[data-open-menu]').forEach((button) => {
-      button.addEventListener('click', () => openDialog(menuDialog));
+    menuOpenButtons.forEach((button) => {
+      button.addEventListener('click', openMenu);
     });
     if (menuDialog) {
       const desktopQuery = window.matchMedia('(min-width: 1120px)');
       const handleDesktop = (event) => {
-        if (event.matches && menuDialog.open) closeDialog(menuDialog);
+        if (event.matches && menuDialog.open && !menuIsClosing) closeMenu({ restoreFocus: false });
       };
       if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', handleDesktop);
       else if (desktopQuery.addListener) desktopQuery.addListener(handleDesktop);
@@ -610,12 +792,18 @@
       if (!target) return;
 
       event.preventDefault();
-      const insideMenu = menuDialog && link.closest('#mobile-menu');
-      if (insideMenu && menuDialog.open) closeDialog(menuDialog);
 
-      const run = () => scrollToTarget(target, href);
-      if (insideMenu) requestAnimationFrame(run);
-      else run();
+      /* Ссылка внутри мобильного меню: сначала плавно закрываем его,
+         затем прокручиваем страницу к нужной секции. */
+      if (menuDialog && link.closest('#mobile-menu')) {
+        closeMenu({
+          restoreFocus: false,
+          afterClose: () => scrollToTarget(target, href)
+        });
+        return;
+      }
+
+      scrollToTarget(target, href);
     });
   }
 
@@ -640,7 +828,16 @@
 
     function openLeadDialog(service, trigger) {
       if (!leadDialog || !modalLeadController) return;
-      if (menuDialog && menuDialog.open) closeDialog(menuDialog);
+
+      /* Если форма вызывается из мобильного меню — сначала анимированно
+         закрываем меню, затем открываем модальное окно (без прыжка страницы). */
+      if (isMenuActive()) {
+        closeMenu({
+          restoreFocus: false,
+          afterClose: () => openLeadDialog(service, trigger)
+        });
+        return;
+      }
 
       const serviceValue = String(service || '').trim();
       modalLeadController.reset();

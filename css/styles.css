@@ -110,8 +110,16 @@ html {
   scrollbar-gutter: stable;
 }
 
-html.has-dialog,
-html:has(dialog[open]) {
+/* Блокировка фонового скролла при открытых диалогах.
+   Класс и CSS-переменную ставит main.js: body фиксируется на текущей позиции,
+   что надёжно работает в iOS Safari (в отличие от overflow: hidden у html). */
+html.has-dialog { overscroll-behavior: none; }
+body.is-scroll-locked {
+  position: fixed;
+  top: calc(var(--scroll-lock-y, 0px) * -1);
+  right: 0;
+  left: 0;
+  width: 100%;
   overflow: hidden;
 }
 
@@ -386,6 +394,7 @@ address { font-style: normal; }
   white-space: nowrap;
   text-decoration: none;
   user-select: none;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform 0.28s var(--ease),
@@ -479,6 +488,7 @@ address { font-style: normal; }
   border-radius: 50%;
   background: transparent;
   color: inherit;
+  touch-action: manipulation;
   transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.28s var(--ease);
   -webkit-tap-highlight-color: transparent;
 }
@@ -729,12 +739,16 @@ address { font-style: normal; }
   .header-phone:hover { background: transparent; border-color: transparent; color: var(--accent); }
 }
 
-/* Мобильное меню: выезжает справа */
+/* Мобильное меню: выезжает справа.
+   Важно для iOS Safari: у ::backdrop нет blur, панель анимируется только
+   через transform (translate3d), а высота следует динамическому вьюпорту (dvh). */
 .menu-drawer {
   position: fixed;
   inset: 0;
+  z-index: 150; /* запасной вариант, если showModal() недоступен; в top layer не используется */
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   max-width: none;
   max-height: none;
   margin: 0;
@@ -743,57 +757,81 @@ address { font-style: normal; }
   background: transparent;
   color: var(--text-on-dark);
   overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .menu-drawer[open] { display: flex; justify-content: flex-end; }
 .menu-drawer::backdrop {
-  background: rgba(5, 8, 6, 0.62);
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-  animation: backdropIn 0.3s ease both;
+  background: rgba(5, 8, 6, 0.74);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
 }
 .menu-drawer__inner {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   width: min(430px, 100%);
   height: 100%;
-  padding: 16px var(--gutter) calc(22px + env(safe-area-inset-bottom));
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  min-height: 0;
+  padding: max(14px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) var(--gutter);
+  overflow: hidden;
   background:
-    radial-gradient(110% 45% at 100% 0%, rgba(242, 163, 58, 0.18), transparent 62%),
+    radial-gradient(120% 42% at 100% 0%, rgba(242, 163, 58, 0.16), transparent 62%),
     var(--ink);
   border-left: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: -30px 0 80px rgba(0, 0, 0, 0.45);
-  animation: drawerIn 0.45s var(--ease) both;
+  box-shadow: none;
+  transform: translate3d(100%, 0, 0);
+  transition: transform 0.3s var(--ease);
+  touch-action: pan-y;
+}
+.menu-drawer.is-open .menu-drawer__inner {
+  transform: translate3d(0, 0, 0);
+}
+.menu-drawer.is-closing .menu-drawer__inner {
+  transform: translate3d(100%, 0, 0);
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+.menu-drawer.is-animating .menu-drawer__inner { will-change: transform; }
+@media (min-width: 431px) {
+  .menu-drawer__inner { box-shadow: -30px 0 80px rgba(0, 0, 0, 0.45); }
 }
 .menu-drawer__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 18px;
+  gap: 12px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--line-dark);
 }
 .menu-drawer__nav {
   display: flex;
   flex-direction: column;
-  padding: 12px 0 16px;
+  min-height: 0;
+  padding: 6px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.menu-drawer__nav::-webkit-scrollbar { display: none; }
 .menu-drawer__nav a {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 13px;
-  min-height: 54px;
-  padding: 11px 2px;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 2px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   color: #f4f2ec;
   font-family: var(--font-display);
-  font-size: clamp(1.32rem, 5vw, 1.62rem);
+  font-size: clamp(1.25rem, 5vw, 1.56rem);
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.025em;
   text-decoration: none;
-  transition: color 0.25s ease, padding-left 0.32s var(--ease);
+  touch-action: manipulation;
+  transition: color 0.25s ease, padding-left 0.3s var(--ease), background-color 0.2s ease;
 }
 .menu-drawer__nav a > span {
   width: 24px;
@@ -812,25 +850,54 @@ address { font-style: normal; }
 }
 .menu-drawer__nav a:hover { color: var(--accent); padding-left: 8px; }
 .menu-drawer__nav a:hover .icon { color: var(--accent); transform: translateX(3px); }
+.menu-drawer__nav a:active { background: rgba(255, 255, 255, 0.055); color: var(--accent); }
 .menu-drawer__footer {
   display: grid;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 18px;
+  gap: 10px;
+  margin-top: 0;
+  padding-top: 12px;
   border-top: 1px solid var(--line-dark);
 }
-.menu-drawer__label { color: var(--text-on-dark-muted); font-size: 12.5px; line-height: 1.45; }
+.menu-drawer__label { color: var(--text-on-dark-muted); font-size: 12px; line-height: 1.4; }
 .menu-drawer__phone {
   justify-self: start;
   font-family: var(--font-display);
-  font-size: clamp(1.4rem, 5.4vw, 1.68rem);
+  font-size: clamp(1.34rem, 5.2vw, 1.62rem);
   font-weight: 700;
+  line-height: 1.25;
   letter-spacing: -0.02em;
   color: #fff;
   text-decoration: none;
   transition: color 0.25s ease;
 }
 .menu-drawer__phone:hover { color: var(--accent); }
+.menu-drawer__footer .btn--lg { min-height: 52px; }
+
+/* Короткие экраны (iPhone SE, небольшие Android): компактнее, чтобы все пункты
+   и футер с CTA помещались без прокрутки; при необходимости скроллится только навигация. */
+@media (max-height: 680px) {
+  .menu-drawer__inner {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .menu-drawer__top { padding-bottom: 9px; }
+  .menu-drawer__nav { padding: 4px 0; }
+  .menu-drawer__nav a {
+    min-height: 44px;
+    padding: 5px 2px;
+    font-size: clamp(1.14rem, 4.7vw, 1.4rem);
+  }
+  .menu-drawer__footer { gap: 8px; padding-top: 10px; }
+  .menu-drawer__label { font-size: 11.5px; }
+  .menu-drawer__phone { font-size: clamp(1.24rem, 4.8vw, 1.45rem); }
+  .menu-drawer__footer .btn--lg { min-height: 48px; }
+}
+@media (hover: none) {
+  .menu-drawer__nav a:hover { color: #f4f2ec; padding-left: 2px; }
+  .menu-drawer__nav a:hover .icon { color: rgba(255, 255, 255, 0.28); transform: none; }
+  .menu-drawer__nav a:active { color: var(--accent); padding-left: 6px; }
+  .menu-drawer__nav a:active .icon { color: var(--accent); transform: translateX(3px); }
+}
 
 /* ==========================================================================
    06. HERO
@@ -2945,8 +3012,7 @@ dialog {
 }
 .modal,
 .lightbox,
-.action-sheet,
-.menu-drawer {
+.action-sheet {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -2958,12 +3024,19 @@ dialog {
 }
 .modal::backdrop,
 .lightbox::backdrop,
-.action-sheet::backdrop,
-.menu-drawer::backdrop {
-  background: rgba(5, 8, 6, 0.64);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+.action-sheet::backdrop {
+  background: rgba(5, 8, 6, 0.7);
   animation: backdropIn 0.3s ease both;
+}
+/* Размытие фона под модалками оставляем только на устройствах с мышью:
+   на мобильных iOS Safari полноэкранный blur заметно тормозит открытие. */
+@media (min-width: 768px) and (hover: hover) {
+  .modal::backdrop,
+  .lightbox::backdrop,
+  .action-sheet::backdrop {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
 }
 
 .modal[open],
@@ -3279,7 +3352,6 @@ dialog {
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes spinSlow { to { transform: rotate(360deg); } }
 @keyframes backdropIn { from { opacity: 0; } }
-@keyframes drawerIn { from { transform: translateX(100%); } }
 @keyframes modalIn {
   from { opacity: 0; transform: translateY(18px) scale(0.975); }
 }
@@ -3325,6 +3397,47 @@ dialog {
 /* ==========================================================================
    19. АДАПТИВНОСТЬ И ДОСТУПНОСТЬ
    ========================================================================== */
+
+/* Мобильная производительность (особенно iOS Safari): убираем декоративные
+   backdrop-filter у шапки, чипов, карточек и плавающих элементов. Визуально
+   разница минимальна, но исчезают десятки тяжёлых blur-слоёв при скролле
+   и открытии меню. Вместо размытия — чуть более плотные однотонные фоны. */
+@media (max-width: 767px), (hover: none) {
+  .site-header.is-scrolled,
+  .site-header--static,
+  .eyebrow--pill,
+  .btn--ghost-light,
+  .hero__status,
+  .hero__master,
+  .service-card__num,
+  .service-card__tags li,
+  .service-card__link,
+  .work-card__time,
+  .work-card__zoom,
+  .mobile-bar,
+  .to-top,
+  .lightbox__close,
+  .lightbox__time {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .site-header.is-scrolled,
+  .site-header--static { background: rgba(13, 18, 15, 0.96); }
+  .eyebrow--pill { background: rgba(255, 255, 255, 0.09); }
+  .btn--ghost-light { background: rgba(255, 255, 255, 0.09); }
+  .hero__status,
+  .hero__master { background: rgba(11, 16, 13, 0.84); }
+  .service-card__num,
+  .service-card__tags li { background: rgba(10, 15, 12, 0.62); }
+  .service-card__link { background: rgba(12, 17, 14, 0.58); }
+  .work-card__time { background: rgba(11, 16, 13, 0.86); }
+  .work-card__zoom { background: rgba(255, 255, 255, 0.22); }
+  .mobile-bar { background: rgba(12, 17, 14, 0.97); }
+  .to-top { background: rgba(17, 23, 20, 0.96); }
+  .lightbox__close { background: rgba(11, 16, 13, 0.84); }
+  .lightbox__time { background: rgba(11, 16, 13, 0.86); }
+}
+
 @media (max-width: 359px) {
   .brand__name { font-size: 16px; }
   .header-phone, .header-burger { width: 42px; height: 42px; }
