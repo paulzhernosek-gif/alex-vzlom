@@ -68,6 +68,68 @@
   }
 
   /* ========================================================================
+     01b. СТАТУС РАБОТЫ ПО МИНСКОМУ ВРЕМЕНИ
+     Ежедневно 7:00–23:00. Ночью не обещаем перезвонить за 10 минут:
+     меняем тексты статуса, заголовки формы и цвет индикаторов.
+     ======================================================================== */
+  function getMinskHour(date = new Date()) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Minsk',
+        hour: '2-digit',
+        hourCycle: 'h23'
+      }).formatToParts(date);
+      const hourPart = parts.find((part) => part.type === 'hour');
+      if (hourPart) return Number(hourPart.value) % 24;
+    } catch (_) {
+      /* fallback ниже */
+    }
+    /* Беларусь с 2011 года живёт по UTC+3 круглый год, без перехода на летнее время */
+    return (date.getUTCHours() + 3) % 24;
+  }
+
+  function isWorkingNow(date = new Date()) {
+    const hour = getMinskHour(date);
+    return hour >= 7 && hour < 23;
+  }
+
+  let lastWorkingState = null;
+
+  function applyWorkStatus(force) {
+    const open = isWorkingNow();
+    if (!force && open === lastWorkingState) return;
+    lastWorkingState = open;
+
+    $$('[data-status-hero], [data-status-person], [data-status-master], [data-status-menu], [data-lead-title], [data-lead-sub]').forEach((el) => {
+      const text = open ? el.getAttribute('data-open-text') : el.getAttribute('data-closed-text');
+      if (text !== null) el.textContent = text;
+    });
+
+    $$('[data-status-dot]').forEach((dot) => dot.classList.toggle('is-offline', !open));
+  }
+
+  function initWorkStatus() {
+    applyWorkStatus(true);
+    window.setInterval(() => applyWorkStatus(false), 60000);
+  }
+
+  /* Реквизиты исполнителя из js/config.js → legal. Пока пусто — блоки скрыты. */
+  function applyLegalInfo() {
+    const legal = CONFIG.legal || {};
+    if (!legal.operator) {
+      $$('[data-legal-info]').forEach((el) => { el.hidden = true; });
+      return;
+    }
+    const parts = [`Исполнитель: ${legal.operator}`];
+    if (legal.unp) parts.push(`УНП ${legal.unp}`);
+    if (legal.address) parts.push(legal.address);
+    $$('[data-legal-info]').forEach((el) => {
+      el.textContent = parts.join(', ');
+      el.hidden = false;
+    });
+  }
+
+  /* ========================================================================
      02. ТЕЛЕФОН: маска +375 (XX) XXX-XX-XX и проверка
      ======================================================================== */
   const BELARUS_CODES = ['25', '29', '33', '44'];
@@ -175,8 +237,8 @@
     if (mode === 'email' && FORM_CONFIG.emailEndpoint) {
       /* Совместимо с Formspree, Web3Forms, Getform и аналогичными сервисами */
       const emailPayload = Object.assign({}, data, {
-        subject: `Заявка с сайта — ${data.name}`,
-        from_name: data.name,
+        subject: `Заявка с сайта — ${data.name || 'без имени'}`,
+        from_name: data.name || 'Клиент',
         replyto: data.phone
       });
       if (FORM_CONFIG.emailAccessKey) emailPayload.access_key = FORM_CONFIG.emailAccessKey;
@@ -197,7 +259,7 @@
     if (mode === 'telegram' && FORM_CONFIG.telegramBotToken && FORM_CONFIG.telegramChatId) {
       const lines = [
         `Новая заявка — ${CONFIG.brand || 'ЛОКСЕРВИС'}`,
-        `Имя: ${data.name}`,
+        `Имя: ${data.name || 'не указано'}`,
         `Телефон: ${data.phone}`,
         data.service ? `Услуга: ${data.service}` : null,
         data.comment ? `Комментарий: ${data.comment}` : null,
@@ -243,6 +305,7 @@
     const success = block ? $('[data-form-success]', block) : null;
     const successTitle = success ? $('.form-success__title', success) : null;
     const successPhone = success ? $('[data-success-phone]', success) : null;
+    const successTail = success ? $('[data-success-tail]', success) : null;
     const againButton = success ? $('[data-form-again]', success) : null;
     const submitButton = $('.lead-form__submit', form);
     const labelEl = submitButton ? $('.btn__label', submitButton) : null;
@@ -283,8 +346,9 @@
 
     function getNameError() {
       const value = fields.name.value.trim().replace(/\s+/g, ' ');
-      if (!value) return 'Пожалуйста, укажите имя.';
-      if (value.length < 2) return 'Имя должно содержать минимум 2 символа.';
+      /* Имя необязательно: проверяем только если его указали */
+      if (!value) return '';
+      if (value.length < 2) return 'Если указываете имя — минимум 2 символа.';
       if (value.length > 60) return 'Слишком длинное имя — сократите до 60 символов.';
       return '';
     }
@@ -358,7 +422,6 @@
       if (state.attempted || state.touched.name) setError('name', getNameError());
     });
     fields.name.addEventListener('blur', () => {
-      if (!fields.name.value.trim() && !state.attempted) return;
       state.touched.name = true;
       setError('name', getNameError());
     });
@@ -435,6 +498,12 @@
         await sendLead(payload);
         if (block && success) {
           if (successPhone) successPhone.textContent = payload.phone;
+          if (successTail) {
+            const tail = isWorkingNow()
+              ? successTail.getAttribute('data-open-text')
+              : successTail.getAttribute('data-closed-text');
+            if (tail) successTail.textContent = tail;
+          }
           form.hidden = true;
           success.hidden = false;
           block.classList.add('is-success');
@@ -498,7 +567,6 @@
   const menuInner = menuDialog ? $('.menu-drawer__inner', menuDialog) : null;
   const menuBackdrop = menuDialog ? $('.menu-drawer__backdrop', menuDialog) : null;
   const messengerSheet = $('#messenger-sheet');
-  const lightbox = $('#lightbox');
   const menuOpenButtons = $$('[data-open-menu]');
   const pageInertTargets = ['#main', '.site-header', '.site-footer', '.mobile-bar', '.to-top', '.skip-link']
     .map((selector) => $(selector))
@@ -979,46 +1047,53 @@
       navLinks.set(link.getAttribute('href').slice(1), link);
     });
 
-    const spySections = ['services', 'prices', 'works', 'process', 'reviews', 'faq']
+    const spySections = ['services', 'prices', 'guarantees', 'process', 'faq']
       .map((id) => document.getElementById(id))
       .filter(Boolean);
 
-    let ticking = false;
+    function setActiveNav(activeId) {
+      navLinks.forEach((link, id) => {
+        const isActive = id === activeId;
+        link.classList.toggle('is-active', isActive);
+        if (isActive) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    }
 
-    function update() {
+    /* Подсветка пунктов меню через IntersectionObserver:
+       без чтения геометрии секций на каждом кадре и без принудительного layout при запуске. */
+    if (spySections.length && 'IntersectionObserver' in window) {
+      const visibleSections = new Set();
+      const spyObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) visibleSections.add(entry.target.id);
+          else visibleSections.delete(entry.target.id);
+        });
+        let activeId = '';
+        spySections.forEach((section) => {
+          if (visibleSections.has(section.id)) activeId = section.id;
+        });
+        setActiveNav(activeId);
+      }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
+      spySections.forEach((section) => spyObserver.observe(section));
+    }
+
+    /* Шапка и кнопка «Наверх»: только чтение scrollY, без layout-метрик */
+    let ticking = false;
+    function updateOnScroll() {
       ticking = false;
       const y = window.pageYOffset || document.documentElement.scrollTop || 0;
       if (header) header.classList.toggle('is-scrolled', y > 14);
       if (toTop) toTop.classList.toggle('is-visible', y > 700);
-
-      if (spySections.length) {
-        const marker = window.innerHeight * 0.38;
-        let activeId = '';
-        for (const section of spySections) {
-          const rect = section.getBoundingClientRect();
-          if (rect.top <= marker && rect.bottom > marker) {
-            activeId = section.id;
-            break;
-          }
-        }
-        navLinks.forEach((link, id) => {
-          const isActive = id === activeId;
-          link.classList.toggle('is-active', isActive);
-          if (isActive) link.setAttribute('aria-current', 'location');
-          else link.removeAttribute('aria-current');
-        });
-      }
     }
-
     function requestUpdate() {
       if (ticking) return;
       ticking = true;
-      requestAnimationFrame(update);
+      requestAnimationFrame(updateOnScroll);
     }
 
     window.addEventListener('scroll', requestUpdate, { passive: true });
-    window.addEventListener('resize', requestUpdate, { passive: true });
-    update();
+    updateOnScroll();
 
     if (toTop) {
       toTop.addEventListener('click', () => {
@@ -1144,146 +1219,12 @@
   }
 
   /* ========================================================================
-     09. ФИЛЬТР РАБОТ И ЛАЙТБОКС
-     ======================================================================== */
-  function pluralize(count, forms) {
-    const n = Math.abs(count) % 100;
-    const n1 = n % 10;
-    if (n > 10 && n < 20) return forms[2];
-    if (n1 > 1 && n1 < 5) return forms[1];
-    if (n1 === 1) return forms[0];
-    return forms[2];
-  }
-
-  function initWorks() {
-    const grid = $('#works-grid');
-    if (!grid) return;
-
-    const cards = $$('.work-card', grid);
-    const filterButtons = $$('[data-filter]');
-    const countEl = $('#works-count');
-
-    /* --- Фильтр --- */
-    function applyFilter(filter) {
-      let shown = 0;
-      cards.forEach((card) => {
-        const show = filter === 'all' || card.dataset.category === filter;
-        card.hidden = !show;
-        if (show) {
-          shown += 1;
-          card.classList.add('is-revealed');
-          card.classList.remove('is-entering');
-          void card.offsetWidth;
-          card.classList.add('is-entering');
-        } else {
-          card.classList.remove('is-entering');
-        }
-      });
-      if (countEl) {
-        countEl.textContent = `${shown} ${pluralize(shown, ['кейс', 'кейса', 'кейсов'])}`;
-      }
-    }
-
-    filterButtons.forEach((button) => {
-      button.addEventListener('click', () => {
-        filterButtons.forEach((item) => {
-          const active = item === button;
-          item.classList.toggle('is-active', active);
-          item.setAttribute('aria-pressed', String(active));
-        });
-        applyFilter(button.dataset.filter || 'all');
-      });
-    });
-
-    /* --- Лайтбокс --- */
-    const lbImg = $('#lightbox-img');
-    const lbTitle = $('#lightbox-title');
-    const lbText = $('#lightbox-text');
-    const lbTag = $('#lightbox-tag');
-    const lbLocation = $('#lightbox-location');
-    const lbTime = $('#lightbox-time');
-    const lbCounter = $('#lightbox-counter');
-    const lbPrev = $('#lightbox-prev');
-    const lbNext = $('#lightbox-next');
-
-    let items = [];
-    let index = 0;
-
-    const visibleCards = () => cards.filter((card) => !card.hidden);
-    const text = (card, selector) => {
-      const el = $(selector, card);
-      return el ? el.textContent.trim() : '';
-    };
-
-    function renderLightbox() {
-      const card = items[index];
-      if (!card || !lbImg) return;
-      const img = $('img', card);
-      const timeIcon = $('.work-card__time', card);
-      if (img) {
-        lbImg.src = img.getAttribute('src') || img.currentSrc || img.src;
-        lbImg.alt = img.alt || '';
-      }
-      if (lbTitle) lbTitle.textContent = text(card, '[data-work-title]');
-      if (lbText) lbText.textContent = text(card, '[data-work-text]');
-      if (lbTag) lbTag.textContent = text(card, '[data-work-tag]');
-      if (lbLocation) lbLocation.textContent = text(card, '[data-work-location]');
-      if (lbTime) {
-        const timeEl = timeIcon ? $('[data-work-time]', timeIcon) : null;
-        lbTime.textContent = timeEl ? timeEl.textContent.trim() : '';
-      }
-      if (lbCounter) lbCounter.textContent = `${index + 1} / ${items.length}`;
-      const multiple = items.length > 1;
-      if (lbPrev) lbPrev.disabled = !multiple;
-      if (lbNext) lbNext.disabled = !multiple;
-    }
-
-    function moveLightbox(delta) {
-      if (items.length < 2) return;
-      index = (index + delta + items.length) % items.length;
-      renderLightbox();
-    }
-
-    function openLightbox(card) {
-      if (!lightbox) return;
-      items = visibleCards();
-      index = Math.max(0, items.indexOf(card));
-      renderLightbox();
-      openDialog(lightbox);
-    }
-
-    document.addEventListener('click', (event) => {
-      const trigger = event.target.closest('[data-lightbox]');
-      if (!trigger) return;
-      event.preventDefault();
-      const card = trigger.closest('.work-card');
-      if (card) openLightbox(card);
-    });
-
-    if (lbPrev) lbPrev.addEventListener('click', () => moveLightbox(-1));
-    if (lbNext) lbNext.addEventListener('click', () => moveLightbox(1));
-    if (lightbox) {
-      lightbox.addEventListener('keydown', (event) => {
-        if (!lightbox.open) return;
-        if (event.key === 'ArrowLeft') {
-          event.preventDefault();
-          moveLightbox(-1);
-        } else if (event.key === 'ArrowRight') {
-          event.preventDefault();
-          moveLightbox(1);
-        }
-      });
-      lightbox.addEventListener('close', () => {
-        if (lbImg) lbImg.removeAttribute('src');
-      });
-    }
-  }
-
-  /* ========================================================================
      ИНИЦИАЛИЗАЦИЯ
      ======================================================================== */
   function init() {
     applyContactConfig();
+    applyWorkStatus(true);
+    applyLegalInfo();
 
     /* Обычные формы (в секции контактов) */
     $$('[data-lead-form]').forEach((form) => setupLeadForm(form));
@@ -1296,7 +1237,7 @@
     initReveal();
     initAccordions();
     initPriceTabs();
-    initWorks();
+    initWorkStatus();
   }
 
   if (document.readyState === 'loading') {

@@ -2,4 +2,5 @@
 .idea/
 .raw/
 node_modules/
+dist/
 *.log
