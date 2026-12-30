@@ -3,7 +3,7 @@
 Статический сайт аварийной службы открытия и ремонта замков: двери, автомобили, сейфы, замена и ремонт механизмов.  
 Без фреймворков и тяжёлых зависимостей: HTML5 + CSS3 + vanilla JS. Тексты, цены и контакты правятся прямо в `index.html` и `js/config.js`, а `npm run build` собирает минифицированную версию и чистую папку `dist/` для деплоя.
 
-**Сайт:** https://paulzhernosek-gif.github.io/alex-vzlom/  
+**Сайт:** https://alohomora.by/  
 **Репозиторий:** https://github.com/paulzhernosek-gif/alex-vzlom
 
 ![Превью сайта alohomora.by](docs/preview.jpg)
@@ -244,15 +244,11 @@ Workflow **`.github/workflows/deploy.yml`** при пуше в `main` (или в
 2. собирает минифицированные ассеты и чистую папку `dist/` (`npm run build`);
 3. публикует `dist/` на GitHub Pages.
 
-Сайт: **https://paulzhernosek-gif.github.io/alex-vzlom/**  
-Настройки Pages: **Settings → Pages → Source: GitHub Actions**.  
+Основной сайт: **https://alohomora.by/** (хостинг hoster.by — файлы из `dist/` загружаются в корень сайта `alohomora.by`).  
+Зеркало на GitHub Pages: **https://paulzhernosek-gif.github.io/alex-vzlom/**, настройки Pages: **Settings → Pages → Source: GitHub Actions**.  
 Если запуск упал на шаге `Deploy to GitHub Pages` из-за артефакта — не перезапускайте старый run с уже загруженным артефактом (появится второй `github-pages`), а запустите новый run через **Run workflow**.
 
-### Свой домен
-
-1. Settings → Pages → Custom domain, включите HTTPS.
-2. Замените `https://paulzhernosek-gif.github.io/alex-vzlom/` на домен в `index.html` (`canonical`, `og:url`, `og:image`, `twitter:image`, JSON-LD) и в `sitemap.xml`, `robots.txt`.
-3. При необходимости добавьте `CNAME`.
+Домен `https://alohomora.by/` уже прописан в `index.html` (`canonical`, `og:url`, `og:image`, `twitter:image`, JSON-LD), `sitemap.xml` и `robots.txt`. На хостинге нужно включить SSL-сертификат Let's Encrypt для `alohomora.by` и `www.alohomora.by`.
 
 ---
 
