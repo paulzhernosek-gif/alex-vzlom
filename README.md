@@ -1,4 +1,4 @@
-# ЛОКСЕРВИС — выездная служба замков в Минске
+# alohomora.by — выездная служба замков в Минске
 
 Статический сайт аварийной службы открытия и ремонта замков: двери, автомобили, сейфы, замена и ремонт механизмов.  
 Без фреймворков и тяжёлых зависимостей: HTML5 + CSS3 + vanilla JS. Тексты, цены и контакты правятся прямо в `index.html` и `js/config.js`, а `npm run build` собирает минифицированную версию и чистую папку `dist/` для деплоя.
@@ -6,7 +6,7 @@
 **Сайт:** https://paulzhernosek-gif.github.io/alex-vzlom/  
 **Репозиторий:** https://github.com/paulzhernosek-gif/alex-vzlom
 
-![Превью сайта ЛОКСЕРВИС](docs/preview.jpg)
+![Превью сайта alohomora.by](docs/preview.jpg)
 
 ---
 
@@ -215,7 +215,7 @@ export default {
     const data = await request.json();
     if (!data.phone) return Response.json({ ok: false, error: 'Нет телефона' }, { status: 400 });
     const text = [
-      'Новая заявка — ЛОКСЕРВИС',
+      'Новая заявка — alohomora.by',
       `Имя: ${data.name || 'не указано'}`,
       `Телефон: ${data.phone}`,
       data.service ? `Услуга: ${data.service}` : '',

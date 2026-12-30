@@ -1,8 +1,8 @@
 {
-  "name": "lokservice-by",
+  "name": "alohomora-by",
   "version": "1.0.0",
   "private": true,
-  "description": "ЛОКСЕРВИС — статический сайт выездной службы замков в Минске",
+  "description": "alohomora.by — статический сайт выездной службы замков в Минске",
   "scripts": {
     "build": "node tools/build.mjs",
     "serve": "python3 -m http.server 4173 --bind 127.0.0.1"

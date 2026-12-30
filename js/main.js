@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ЛОКСЕРВИС — логика сайта (vanilla JS, без зависимостей)
+   alohomora.by — логика сайта (vanilla JS, без зависимостей)
    --------------------------------------------------------------------------
    01. Контакты из config.js
    02. Маска и валидация белорусского телефона
@@ -223,7 +223,7 @@
 
     if (mode === 'telegram' && FORM_CONFIG.telegramBotToken && FORM_CONFIG.telegramChatId) {
       const lines = [
-        `Новая заявка — ${CONFIG.brand || 'ЛОКСЕРВИС'}`,
+        `Новая заявка — ${CONFIG.brand || 'alohomora.by'}`,
         `Имя: ${data.name || 'не указано'}`,
         `Телефон: ${data.phone}`,
         data.service ? `Услуга: ${data.service}` : null,
@@ -250,13 +250,13 @@
     }
 
     if (mode !== 'demo') {
-      console.warn('[ЛОКСЕРВИС] Не заполнены настройки формы в js/config.js — используется демо-режим.');
+      console.warn('[alohomora.by] Не заполнены настройки формы в js/config.js — используется демо-режим.');
     }
 
     const delay = Math.max(0, Number(FORM_CONFIG.demoDelayMs) || 0);
     return new Promise((resolve) => {
       window.setTimeout(() => {
-        console.info('[ЛОКСЕРВИС] Демо-заявка (режим demo). Данные для проверки:', data);
+        console.info('[alohomora.by] Демо-заявка (режим demo). Данные для проверки:', data);
         resolve({ ok: true, demo: true });
       }, delay);
     });
@@ -470,7 +470,7 @@
           if (successTitle) successTitle.focus({ preventScroll: false });
         }
       } catch (error) {
-        console.error('[ЛОКСЕРВИС] Не удалось отправить заявку:', error);
+        console.error('[alohomora.by] Не удалось отправить заявку:', error);
         setLoading(false);
         showStatus(
           `Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам: ${CONTACTS.phoneDisplay}.`
