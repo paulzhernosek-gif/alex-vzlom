@@ -200,11 +200,11 @@
     }
 
     if (mode === 'email' && FORM_CONFIG.emailEndpoint) {
-      /* Совместимо с Formspree, Web3Forms, Getform и аналогичными сервисами */
+      /* Совместимо с Formspree, Web3Forms, Getform и аналогичными сервисами.
+         replyto не передаём: Web3Forms ждёт там e-mail, а не телефон. */
       const emailPayload = Object.assign({}, data, {
         subject: `Заявка с сайта — ${data.name || 'без имени'}`,
-        from_name: data.name || 'Клиент',
-        replyto: data.phone
+        from_name: data.name || 'Клиент'
       });
       if (FORM_CONFIG.emailAccessKey) emailPayload.access_key = FORM_CONFIG.emailAccessKey;
 
@@ -452,6 +452,7 @@
         service: form.elements.service ? form.elements.service.value.trim() : '',
         source: form.elements.source ? form.elements.source.value.trim() : 'Сайт',
         page: window.location.href,
+        botcheck: Boolean(form.elements.botcheck && form.elements.botcheck.checked),
         createdAt: now.toISOString(),
         createdAtLocal: localTime
       };

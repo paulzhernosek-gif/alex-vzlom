@@ -2404,6 +2404,7 @@ html.has-menu-open .hero-anim {
   min-height: 446px;
 }
 .lead-form { display: grid; gap: 14px; }
+.lead-form__botcheck { display: none; }
 .field { display: grid; gap: 6px; align-content: start; }
 .field__label-row {
   display: flex;

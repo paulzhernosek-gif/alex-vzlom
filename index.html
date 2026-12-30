@@ -978,6 +978,8 @@
                 <form class="lead-form" id="lead-form" data-lead-form novalidate>
                   <input type="hidden" name="service" value="">
                   <input type="hidden" name="source" value="Секция «Контакты»">
+                  <!-- Honeypot Web3Forms: скрытый чекбокс, люди его не видят, боты могут отметить -->
+                  <input type="checkbox" name="botcheck" class="lead-form__botcheck" tabindex="-1" autocomplete="off" aria-hidden="true">
 
                   <div class="field">
                     <div class="field__label-row">

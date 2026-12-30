@@ -51,14 +51,15 @@ window.SITE_CONFIG = {
                         если сервис требует ключ доступа).
      ------------------------------------------------------------------------ */
   form: {
-    mode: 'demo',
+    mode: 'email',
 
     /* Для mode: 'api' — URL, принимающий POST с JSON */
     endpoint: '',
 
-    /* Для mode: 'email' — URL обработчика писем и (опционально) ключ доступа Web3Forms */
-    emailEndpoint: '',
-    emailAccessKey: '',
+    /* Для mode: 'email' — URL обработчика писем и (опционально) ключ доступа Web3Forms.
+       Web3Forms: emailEndpoint: 'https://api.web3forms.com/submit' + emailAccessKey из письма. */
+    emailEndpoint: 'https://api.web3forms.com/submit',
+    emailAccessKey: '96231489-1c44-45fe-a6b5-73d04f961145',
 
     /* Для mode: 'telegram' — данные бота (@BotFather) и chat_id получателя */
     telegramBotToken: '',
