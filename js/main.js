@@ -1178,68 +1178,6 @@
   }
 
   /* ========================================================================
-     09. МАГИЯ: ЗОЛОТАЯ ПЫЛЬ В HERO И ИСКРЫ ПРИ КЛИКЕ
-     ======================================================================== */
-  function initMagicDust() {
-    if (prefersReducedMotion()) return;
-    const host = $('.hero__bg');
-    if (!host) return;
-
-    const layer = document.createElement('div');
-    layer.className = 'hero__motes';
-    layer.setAttribute('aria-hidden', 'true');
-
-    const count = window.matchMedia('(max-width: 640px)').matches ? 10 : 16;
-    for (let i = 0; i < count; i += 1) {
-      const mote = document.createElement('i');
-      mote.className = 'hero__mote';
-      const size = 2 + Math.random() * 3.5;
-      mote.style.left = `${(2 + Math.random() * 96).toFixed(2)}%`;
-      mote.style.top = `${(8 + Math.random() * 82).toFixed(2)}%`;
-      mote.style.width = `${size.toFixed(2)}px`;
-      mote.style.height = `${size.toFixed(2)}px`;
-      mote.style.setProperty('--dur', `${(10 + Math.random() * 10).toFixed(1)}s`);
-      mote.style.setProperty('--delay', `-${(Math.random() * 18).toFixed(1)}s`);
-      mote.style.setProperty('--drift', `${(Math.random() * 70 - 35).toFixed(0)}px`);
-      mote.style.setProperty('--rise', `-${(110 + Math.random() * 190).toFixed(0)}px`);
-      mote.style.setProperty('--max-o', (0.35 + Math.random() * 0.5).toFixed(2));
-      layer.appendChild(mote);
-    }
-    host.appendChild(layer);
-  }
-
-  function initMagicSparks() {
-    const selector = '.btn, .service-card__link, .price-tab, .contact-call, .social-btn, .chip, .header-phone, .icon-btn';
-    document.addEventListener('pointerdown', (event) => {
-      if (prefersReducedMotion()) return;
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      const target = event.target instanceof Element ? event.target.closest(selector) : null;
-      if (!target) return;
-
-      const burst = document.createElement('span');
-      burst.className = 'magic-burst';
-      burst.setAttribute('aria-hidden', 'true');
-      const rect = target.getBoundingClientRect();
-      const x = event.clientX || rect.left + rect.width / 2;
-      const y = event.clientY || rect.top + rect.height / 2;
-      burst.style.left = `${x}px`;
-      burst.style.top = `${y}px`;
-
-      for (let i = 0; i < 7; i += 1) {
-        const spark = document.createElement('i');
-        const angle = (Math.PI * 2 * i) / 7 + Math.random() * 0.7;
-        const distance = 18 + Math.random() * 24;
-        spark.style.setProperty('--dx', `${(Math.cos(angle) * distance).toFixed(1)}px`);
-        spark.style.setProperty('--dy', `${(Math.sin(angle) * distance - 8).toFixed(1)}px`);
-        spark.style.setProperty('--sz', `${(3 + Math.random() * 4).toFixed(1)}px`);
-        burst.appendChild(spark);
-      }
-      document.body.appendChild(burst);
-      window.setTimeout(() => burst.remove(), 750);
-    }, { passive: true });
-  }
-
-  /* ========================================================================
      ИНИЦИАЛИЗАЦИЯ
      ======================================================================== */
   function init() {
@@ -1257,8 +1195,6 @@
     initReveal();
     initAccordions();
     initPriceTabs();
-    initMagicDust();
-    initMagicSparks();
   }
 
   if (document.readyState === 'loading') {
