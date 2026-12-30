@@ -369,8 +369,6 @@ address { font-style: normal; }
   animation: pulseDot 2.4s var(--ease-soft) infinite;
 }
 .pulse-dot--green { background: #1f9a5c; box-shadow: 0 0 0 4px rgba(31, 154, 92, 0.16); }
-.pulse-dot.is-offline,
-.pulse-dot--green.is-offline { background: #98a39c; box-shadow: 0 0 0 4px rgba(152, 163, 156, 0.16); animation: none; }
 
 /* ==========================================================================
    04. КНОПКИ, ИКОНКИ, ЧИПЫ, ПОЛЯ
@@ -1859,16 +1857,20 @@ html.has-menu-open .hero-anim {
   .price-row__name { font-size: 15px; }
   .price-row__value { font-size: 16px; }
 }
+.pricing__aside { display: grid; gap: 20px; }
+
 @media (min-width: 1024px) {
   .pricing__layout {
     grid-template-columns: minmax(0, 1.46fr) minmax(0, 0.84fr);
     gap: 22px;
+    align-items: stretch;
   }
   .pricing__main { padding: 24px 26px 26px; }
   .price-tabs { margin-bottom: 22px; }
+  .pricing__aside { display: flex; }
+  .pricing__aside .promo-card { flex: 1; display: flex; flex-direction: column; }
+  .pricing__aside .promo-card .btn { margin-top: auto; }
 }
-
-.pricing__aside { display: grid; gap: 20px; }
 
 .promo-card {
   position: relative;
@@ -1972,6 +1974,7 @@ html.has-menu-open .hero-anim {
 }
 
 .extras-card {
+  margin-top: 20px;
   padding: clamp(22px, 2.6vw, 30px);
   border-radius: var(--r-xl);
   border: 1px solid rgba(19, 27, 22, 0.055);
@@ -2027,6 +2030,37 @@ html.has-menu-open .hero-anim {
   line-height: 1.5;
 }
 .extras-card__note .icon { width: 15px; height: 15px; margin-top: 2px; color: var(--accent-deep); }
+
+@media (min-width: 900px) {
+  .extras-card--wide {
+    display: grid;
+    grid-template-columns: minmax(250px, 0.85fr) minmax(0, 2.15fr);
+    grid-template-areas:
+      "title list"
+      "note list";
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(28px, 4vw, 56px);
+    align-items: start;
+    margin-top: 22px;
+  }
+  .extras-card--wide .extras-card__title {
+    grid-area: title;
+    margin-bottom: 12px;
+  }
+  .extras-card--wide .extras-list {
+    grid-area: list;
+    padding-left: clamp(24px, 3vw, 40px);
+    border-left: 1px dashed rgba(19, 27, 22, 0.17);
+  }
+  .extras-card--wide .extras-list li { padding: 12px 0; }
+  .extras-card--wide .extras-list li:first-child { padding-top: 0; }
+  .extras-card--wide .extras-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .extras-card--wide .extras-card__note {
+    grid-area: note;
+    align-self: end;
+    margin-top: 0;
+  }
+}
 
 /* ==========================================================================
    12. FAQ

@@ -18,7 +18,7 @@
   const CONFIG = window.SITE_CONFIG || {};
   const CONTACTS = Object.assign(
     {
-      person: 'Александр',
+      person: 'Мастер',
       phoneDisplay: '+375 (25) 906-07-07',
       phoneHref: 'tel:+375259060707',
       phoneDigits: '375259060707',
@@ -67,52 +67,6 @@
     });
   }
 
-  /* ========================================================================
-     01b. СТАТУС РАБОТЫ ПО МИНСКОМУ ВРЕМЕНИ
-     Ежедневно 7:00–23:00. Ночью не обещаем перезвонить за 10 минут:
-     меняем тексты статуса, заголовки формы и цвет индикаторов.
-     ======================================================================== */
-  function getMinskHour(date = new Date()) {
-    try {
-      const parts = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Europe/Minsk',
-        hour: '2-digit',
-        hourCycle: 'h23'
-      }).formatToParts(date);
-      const hourPart = parts.find((part) => part.type === 'hour');
-      if (hourPart) return Number(hourPart.value) % 24;
-    } catch (_) {
-      /* fallback ниже */
-    }
-    /* Беларусь с 2011 года живёт по UTC+3 круглый год, без перехода на летнее время */
-    return (date.getUTCHours() + 3) % 24;
-  }
-
-  function isWorkingNow(date = new Date()) {
-    const hour = getMinskHour(date);
-    return hour >= 7 && hour < 23;
-  }
-
-  let lastWorkingState = null;
-
-  function applyWorkStatus(force) {
-    const open = isWorkingNow();
-    if (!force && open === lastWorkingState) return;
-    lastWorkingState = open;
-
-    $$('[data-status-hero], [data-status-person], [data-status-master], [data-status-menu], [data-lead-title], [data-lead-sub]').forEach((el) => {
-      const text = open ? el.getAttribute('data-open-text') : el.getAttribute('data-closed-text');
-      if (text !== null) el.textContent = text;
-    });
-
-    $$('[data-status-dot]').forEach((dot) => dot.classList.toggle('is-offline', !open));
-  }
-
-  function initWorkStatus() {
-    applyWorkStatus(true);
-    window.setInterval(() => applyWorkStatus(false), 60000);
-  }
-
   /* Реквизиты исполнителя из js/config.js → legal. Пока пусто — блоки скрыты. */
   function applyLegalInfo() {
     const legal = CONFIG.legal || {};
@@ -123,8 +77,19 @@
     const parts = [`Исполнитель: ${legal.operator}`];
     if (legal.unp) parts.push(`УНП ${legal.unp}`);
     if (legal.address) parts.push(legal.address);
+
+    const bank = [];
+    if (legal.bankAccount) {
+      bank.push(`Р/с ${legal.bankAccount}${legal.bankCurrency ? ` (${legal.bankCurrency})` : ''}`);
+    }
+    if (legal.bankName) bank.push(legal.bankName);
+    if (legal.bankCode) bank.push(`код банка ${legal.bankCode}`);
+    if (legal.bankUnp) bank.push(`УНП банка ${legal.bankUnp}`);
+    if (legal.bankAddress) bank.push(`адрес банка: ${legal.bankAddress}`);
+    if (bank.length) parts.push(`Банковские реквизиты: ${bank.join(', ')}`);
+
     $$('[data-legal-info]').forEach((el) => {
-      el.textContent = parts.join(', ');
+      el.textContent = `${parts.join('. ')}.`;
       el.hidden = false;
     });
   }
@@ -305,7 +270,6 @@
     const success = block ? $('[data-form-success]', block) : null;
     const successTitle = success ? $('.form-success__title', success) : null;
     const successPhone = success ? $('[data-success-phone]', success) : null;
-    const successTail = success ? $('[data-success-tail]', success) : null;
     const againButton = success ? $('[data-form-again]', success) : null;
     const submitButton = $('.lead-form__submit', form);
     const labelEl = submitButton ? $('.btn__label', submitButton) : null;
@@ -498,12 +462,6 @@
         await sendLead(payload);
         if (block && success) {
           if (successPhone) successPhone.textContent = payload.phone;
-          if (successTail) {
-            const tail = isWorkingNow()
-              ? successTail.getAttribute('data-open-text')
-              : successTail.getAttribute('data-closed-text');
-            if (tail) successTail.textContent = tail;
-          }
           form.hidden = true;
           success.hidden = false;
           block.classList.add('is-success');
@@ -1223,7 +1181,6 @@
      ======================================================================== */
   function init() {
     applyContactConfig();
-    applyWorkStatus(true);
     applyLegalInfo();
 
     /* Обычные формы (в секции контактов) */
@@ -1237,7 +1194,6 @@
     initReveal();
     initAccordions();
     initPriceTabs();
-    initWorkStatus();
   }
 
   if (document.readyState === 'loading') {
