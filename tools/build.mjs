@@ -44,7 +44,7 @@ fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(path.join(dist, 'css'), { recursive: true });
 fs.mkdirSync(path.join(dist, 'js'), { recursive: true });
 
-for (const file of ['index.html', 'privacy.html', 'robots.txt', 'sitemap.xml', 'site.webmanifest', 'favicon.svg', 'apple-touch-icon.png', '.nojekyll']) {
+for (const file of ['index.html', 'privacy.html', 'robots.txt', 'sitemap.xml', 'site.webmanifest', 'favicon.svg', 'apple-touch-icon.png', '.nojekyll', 'google9471075181899f48.html']) {
   fs.copyFileSync(path.join(root, file), path.join(dist, file));
 }
 for (const file of ['fonts.min.css', 'styles.min.css']) {
